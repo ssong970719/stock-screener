@@ -1,0 +1,91 @@
+{
+  "_설명": "기법 설정 파일. enabled를 false로 하면 그 기법을 빼고, weights(비중)·조건 값을 바꾸면 다음 갱신부터 반영됩니다. 순위는 시장(한국/미국)별로 따로 매깁니다.",
+  "picks_per_market": 5,
+  "universe": {
+    "_설명": "후보 종목 수(시가총액 순). 한국=코스피+코스닥 보통주, 미국=나스닥 공식 종목 검색 전체. 재무는 fund_refresh_days 일이 지난 것만 한 번에 fund_max_per_run 개씩 새로 받음.",
+    "kr_top_n": 2000,
+    "us_top_n": 3000,
+    "fund_refresh_days": 28,
+    "fund_max_per_run": 1500,
+    "fund_threads": 4,
+    "exclude_us": ["TY", "ASA", "GAIN"],
+    "_exclude_설명": "자동으로 걸러지지 않는 미국 펀드·투자회사 티커를 여기에 적으면 후보에서 뺍니다.",
+    "stable": {
+      "_설명": "안정 회사 조건. 모두 만족해야 후보가 됩니다.",
+      "profit_years": 3,
+      "max_debt_to_equity": 2.0,
+      "debt_rule_skip_sectors": ["Financial Services"],
+      "min_price_years": 3
+    }
+  },
+  "chart_group": {
+    "_설명": "차트 기법 묶음(일봉 가격·거래량만 사용). agy·Hermes·Claude 3자 검토로 고른 5가지(2026-12-11). 수치는 사이트용 제안값이며 학술적으로 검증된 최적값이 아닙니다. event_window_days 안에 신호가 난 종목만 '충족', 부족하면 근접 종목으로 채우고 '근접'으로 표시합니다.",
+    "enabled": true,
+    "event_window_days": 10,
+    "fill_near_miss": true,
+    "composite": { "enabled": true, "name": "차트 종합", "summary": "다섯 차트 기법 점수를 모두 고려해 두루 잘 맞는 회사",
+                   "weights": { "trend": 1, "breakout": 1, "pullback": 1, "squeeze": 1, "obv": 1 }, "unmet_score": 0 },
+    "methods": {
+      "trend":    { "enabled": true, "name": "추세 정배열", "evidence": "중", "summary": "50·150·200일 이동평균이 위에서부터 차례로 놓이고 함께 오르는, 상승 2단계 종목",
+                    "source": "마크 미너비니 '추세 템플릿', 스탠 와인스타인 '2단계' · 근거: 시계열 모멘텀(Moskowitz 외 2012), 이동평균 규칙(Brock 외 1992)",
+                    "low_gap": 1.25, "high_gap": 0.75, "max_extension": 0.20 },
+      "breakout": { "enabled": true, "name": "신고가 돌파", "evidence": "중", "summary": "최근 20일 고점을 거래량을 실어 종가로 뚫고, 52주 고점 가까이 있는 종목",
+                    "source": "돈치안 채널·터틀 트레이딩, 다바스 박스, 윌리엄 오닐 · 근거: 52주 고점 효과(George·Hwang 2004)",
+                    "channel_days": 20, "min_volume_ratio": 1.5, "weights": { "volume_ratio": 0.5, "near_52w_high": 0.5 } },
+      "pullback": { "enabled": true, "name": "눌림목 반등", "evidence": "약~중", "summary": "상승 추세 속에서 잠깐 과매도(RSI)까지 밀렸다가 다시 회복하기 시작한 종목",
+                    "source": "래리 코너스 RSI 눌림 전략, 국내 '눌림목 매매' · 근거: 단기 반전 효과(Jegadeesh 1990), 거래비용 반론 있음",
+                    "rsi_low": 35, "rsi_recover_min": 40, "rsi_recover_max": 60 },
+      "squeeze":  { "enabled": true, "name": "변동성 수축 돌파", "evidence": "약~중", "summary": "볼린저 밴드 폭이 6개월 중 가장 좁아졌다가 위로 뚫고 나온 종목",
+                    "source": "존 볼린저 '스퀴즈', 미너비니 VCP · 근거: 변동성 군집은 확립, 방향 예측력은 약함",
+                    "squeeze_pct": 0.15, "min_volume_ratio": 1.2 },
+      "obv":      { "enabled": true, "name": "거래량 동반 상승", "evidence": "약~중", "summary": "오르는 날 거래량이 내리는 날보다 많아 OBV(누적 거래량 흐름)가 오르는 종목",
+                    "source": "조셉 그랜빌 OBV · 근거: 거래량-모멘텀(Lee·Swaminathan 2000), 단독 예측력은 약함",
+                    "min_flow": 0.20 }
+    }
+  },
+  "composite": {
+    "_설명": "종합 순위. 다섯 기법 점수(0~100)를 weights 비중대로 평균. 조건을 못 채운 기법은 unmet_score 점으로 계산(0이면 여러 기법에 두루 맞는 종목이 유리).",
+    "enabled": true,
+    "name": "종합",
+    "summary": "다섯 기법 점수를 모두 고려해 두루 잘 맞는 회사",
+    "weights": { "value": 1, "quality": 1, "momentum": 1, "lowvol": 1, "dividend": 1 },
+    "unmet_score": 0
+  },
+  "methods": {
+    "value": {
+      "enabled": true,
+      "name": "가치",
+      "summary": "이익과 자산에 비해 주가가 싼 회사",
+      "weights": { "earnings_yield": 0.5, "book_yield": 0.5 },
+      "require": { "positive_per": true }
+    },
+    "quality": {
+      "enabled": true,
+      "name": "우량",
+      "summary": "자본으로 이익을 잘 내고, 이익이 꾸준한 회사",
+      "weights": { "roe_3y": 0.45, "net_margin": 0.3, "profit_stability": 0.25 }
+    },
+    "momentum": {
+      "enabled": true,
+      "name": "모멘텀",
+      "summary": "최근 1년 오름세가 강하고 지금도 장기 평균선 위에 있는 회사",
+      "weights": { "return_12_1": 1.0 },
+      "require": { "above_ma200": true },
+      "lookback_days": 252,
+      "skip_days": 21
+    },
+    "lowvol": {
+      "enabled": true,
+      "name": "저변동성",
+      "summary": "최근 1년 주가 흔들림과 최대 낙폭이 작은 회사",
+      "weights": { "volatility_1y": 0.6, "max_drawdown_1y": 0.4 }
+    },
+    "dividend": {
+      "enabled": true,
+      "name": "배당 성장",
+      "summary": "배당을 줄이지 않고 꾸준히 늘려 온 회사",
+      "weights": { "no_cut_years": 0.4, "dps_growth_5y": 0.4, "yield": 0.2 },
+      "require": { "paid_years": 5, "max_payout": 0.8 }
+    }
+  }
+}
