@@ -13,5 +13,6 @@ html = ('<!doctype html>\n<html lang="ko">\n<head>\n<meta charset="utf-8">\n'
         + body[head_end:] + "\n</body>\n</html>\n")
 (OUT / "index.html").write_text(html, encoding="utf-8")
 shutil.copy2(SRC / "data" / "latest.json", OUT / "data" / "latest.json")
+if (SRC / "data" / "history.json").exists(): shutil.copy2(SRC / "data" / "history.json", OUT / "data" / "history.json")
 (OUT / ".nojekyll").write_text("")
 print("public/ 만듦")

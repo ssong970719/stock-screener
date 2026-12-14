@@ -103,17 +103,42 @@ details.crit summary{cursor:pointer;font-weight:600;color:var(--ink)}
 details.crit table{border-collapse:collapse;margin-top:10px;font-size:13.5px}
 details.crit td,details.crit th{border-bottom:1px solid var(--line-2);padding:6px 12px 6px 0;text-align:left;vertical-align:top}
 footer{margin-top:40px;border-top:1px solid var(--line);padding-block:20px 40px;font-size:12.5px;color:var(--ink-3)}
+.wkband{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin-bottom:10px;font-size:14px;color:var(--ink-2)}
+.wkband b{font-family:var(--f-display);font-size:19px;color:var(--ink)}
+.wkband .fx{font-family:var(--f-mono);background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:2px 12px;font-size:14px}
+.weekly{margin-top:22px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.weekly .wh{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+.weekly .wh h2{font-size:20px}
+.weekly select{font:inherit;font-size:14px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 8px}
+.weekly .wfx{font-size:13px;color:var(--ink-3);margin-top:2px}
+.weekly h3{font-size:15px;margin:16px 0 8px;color:var(--ink-2)}
+.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:10px}
+.wcard{border:1px solid var(--line-2);border-radius:10px;padding:10px 12px;background:var(--bg)}
+.wcard h4{margin:0 0 6px;font-size:14.5px}
+.wcard .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.wcard .mk{font-size:12px;color:var(--ink-3);font-weight:600;margin-bottom:2px}
+.wcard ol{margin:0;padding-left:18px;font-size:13px;line-height:1.55}
+.wcard li{overflow-wrap:anywhere}
+.wcard .pr{font-family:var(--f-mono);color:var(--ink-2);white-space:nowrap}
+.wcard .nr{color:var(--ink-3);font-size:11.5px}
 @media (max-width:820px){.explain{grid-template-columns:1fr}.w div{grid-template-columns:110px 1fr 36px}.stamp{text-align:left}}
 </style>
 
 <main class="wrap">
   <header class="top">
     <div>
+      <div class="wkband" id="wk" hidden></div>
       <h1>근거로 고르는 종목</h1>
       <p>한국(코스피·코스닥)과 미국 상장사 시가총액 상위 종목 중 안정 회사를 다섯 가지 투자 기법의 잣대에 대고, 기법마다 조건에 가장 잘 맞는 종목 다섯 개를 골랐습니다. 다섯 기법을 모두 고려한 종합 순위도 함께 보여 주며, 각 종목의 차트에서 왜 그 기법에 맞는지 설명합니다.</p>
     </div>
     <div class="stamp">자료 기준 <b id="upd">-</b><br>매주 월요일 오전 10시 갱신</div>
   </header>
+
+  <section class="weekly" id="weekly" hidden>
+    <div class="wh"><div><h2>주간 추천 요약</h2><div class="wfx" id="wfx"></div></div>
+      <label style="font-size:13px;color:var(--ink-3)">주차 <select id="wsel"></select></label></div>
+    <div id="wbody"></div>
+  </section>
 
   <div class="bar">
     <div class="seg" role="tablist" aria-label="기법 묶음" id="gp">
@@ -406,11 +431,28 @@ function render(){
     <tr><th>안정 회사</th><td>최근 ${sr.profit_years}년 연속 흑자 · 부채비율(부채/자본) ${sr.max_debt_to_equity*100}% 이하(금융업 제외) · 주가 기록 ${sr.min_price_years}년 이상</td></tr>
     <tr><th>${esc(mk.name)} 제외 사유</th><td>${exm}</td></tr><tr><th>순위 방법</th><td>시장별로 각 지표의 백분위를 구해 비중대로 합친 점수(0~100)</td></tr></table>`;
 }
+// 주간 요약(주차·환율·기법별 5종목)
+const wpr=p=>p.price==null?'-':p.cur==='KRW'?Math.round(p.price).toLocaleString('ko-KR')+'원':'$'+Number(p.price).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const wfx=f=>f&&f.usdkrw?`1달러 = ${Number(f.usdkrw).toLocaleString('ko-KR',{maximumFractionDigits:1})}원`:'';
+function wkBand(j){if(!j.week)return;$('#wk').innerHTML=`<b>${esc(j.week.label)}</b>${j.fx&&j.fx.usdkrw?`<span class="fx">${esc(wfx(j.fx))}</span>`:''}`;$('#wk').hidden=false}
+function wkRender(H){
+  const e=H[+$('#wsel').value];if(!e)return;
+  $('#wfx').textContent=[e.label,wfx(e.fx)&&`${wfx(e.fx)}${e.fx.date?` (${e.fx.date.slice(5).replace('-','/')} 기준)`:''}`].filter(Boolean).join(' · ');
+  const li=p=>`<li>${esc(p.name)} <span class="pr">${wpr(p)}</span>${p.near?' <span class="nr">근접</span>':''}</li>`;
+  const col=(ps,t)=>`<div><div class="mk">${t}</div>${ps&&ps.length?`<ol>${ps.map(li).join('')}</ol>`:'<div class="nr">해당 없음</div>'}</div>`;
+  const sec=(k,t)=>{const gs=e.groups.filter(g=>g.kind===k);return gs.length?`<h3>${t}</h3><div class="wgrid">${gs.map(g=>`<div class="wcard"><h4>${esc(g.name)}</h4><div class="cols">${col(g.KR,'한국')}${col(g.US,'미국')}</div></div>`).join('')}</div>`:''};
+  $('#wbody').innerHTML=sec('fund','기업 기법')+sec('chart','차트 기법');
+}
+fetch('data/history.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(H=>{
+  if(!Array.isArray(H)||!H.length)return;
+  $('#wsel').innerHTML=H.map((e,i)=>`<option value="${i}">${esc(e.label)}</option>`).reverse().join('');
+  $('#wsel').value=String(H.length-1);$('#wsel').onchange=()=>wkRender(H);wkRender(H);$('#weekly').hidden=false;
+}).catch(()=>{});
 document.querySelectorAll('#mk button').forEach(b=>b.onclick=()=>{st.mk=b.dataset.v;render()});
 document.querySelectorAll('#gp button').forEach(b=>b.onclick=()=>{if(st.g!==b.dataset.v){st.g=b.dataset.v;st.m='composite'}render()});
 fetch('data/latest.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(j=>{D=j;
   LABELS=Object.fromEntries(Object.entries(j.methods).concat(Object.entries((j.chart||{}).methods||{})).map(([k,v])=>[k,v.name]));
-  const u=new Date(j.updated);$('#upd').textContent=isNaN(u)?j.updated:`${u.getFullYear()}.${String(u.getMonth()+1).padStart(2,'0')}.${String(u.getDate()).padStart(2,'0')} ${String(u.getHours()).padStart(2,'0')}:${String(u.getMinutes()).padStart(2,'0')}`;render()})
+  const u=new Date(j.updated);$('#upd').textContent=isNaN(u)?j.updated:`${u.getFullYear()}.${String(u.getMonth()+1).padStart(2,'0')}.${String(u.getDate()).padStart(2,'0')} ${String(u.getHours()).padStart(2,'0')}:${String(u.getMinutes()).padStart(2,'0')}`;wkBand(j);render()})
  .catch(e=>{$('#cards').innerHTML=`<div class="empty">자료 파일(data/latest.json)을 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요. (${esc(e.message)})</div>`});
 })();
 </script>
