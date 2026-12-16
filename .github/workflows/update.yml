@@ -45,6 +45,18 @@ jobs:
       - name: 2027 분야별 전망 × 기법별 종목
         if: ${{ !inputs.deploy_only }}
         run: python -u sectors.py
+      - name: 분야별 상세 자료 보존(페이지만 다시 배포할 때)
+        if: ${{ inputs.deploy_only }}
+        run: |
+          # 분야별 상세(site/data/sector/*.json)는 점수 계산 때만 생기고 저장소에 커밋하지 않는다.
+          # 페이지만 다시 배포할 때는 지금 공개된 파일을 받아 그대로 다시 올린다.
+          n=$(python -c "import json;print(len(json.load(open('sectors_config.json',encoding='utf-8'))['sectors']))")
+          mkdir -p site/data/sector
+          for i in $(seq 0 $((n-1))); do
+            curl -fsS --retry 3 -o site/data/sector/$i.json "https://ssong970719.github.io/stock-screener/data/sector/$i.json"
+          done
+          echo "분야별 상세 $(ls site/data/sector | wc -l)/$n 개 확보"
+          test "$(ls site/data/sector | wc -l)" -eq "$n"
       - name: 웹페이지 만들기
         run: python build_site.py
       - name: 결과 저장(커밋)

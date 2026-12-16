@@ -64,6 +64,8 @@ def us_common(name, country, industry=None, symbol=None):
     if (country or "") != "United States" or any(b in n for b in US_BAD): return False
     if industry == "Trusts Except Educational Religious and Charitable": return False
     if industry in FUND_IND and FUND_WORDS.search(name or ""): return False
+    # 업종 정보가 비어 있는 투자회사·폐쇄형 펀드(예: Central Securities Corporation)
+    if not industry and (FUND_WORDS.search(name or "") or re.search(r"securities corp|investors inc|investment co", name or "", re.I)): return False
     if symbol and symbol in set(UNI.get("exclude_us", [])): return False
     return True
 

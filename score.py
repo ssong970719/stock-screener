@@ -133,6 +133,13 @@ def metrics(s):
     m["debt_to_equity"] = de
     if m["sector"] not in sc["debt_rule_skip_sectors"] and de is not None and de > sc["max_debt_to_equity"]:
         m["why_out"] = "부채비율 초과"; return m
+    # 유동성: 최근 20거래일 평균 거래대금
+    vv = (PRICES.get(s["ticker"]) or {}).get("v") or []
+    tv = [c[i] * vv[i] for i in range(max(0, len(c) - 20), len(c)) if i < len(vv) and vv[i] is not None]
+    m["traded_value_20d"] = (sum(tv) / len(tv)) if tv else None
+    lim = (sc.get("min_traded_value_20d") or {}).get(s["market"])
+    if lim and (m["traded_value_20d"] is None or m["traded_value_20d"] < lim):
+        m["why_out"] = "거래대금 부족"; return m
     m["ok"] = True
 
     # 가치
@@ -302,7 +309,7 @@ def chart_group(res, mk, ok):
     out["composite"] = C
     C["eligible"][mk] = len(rows)
     picks = []
-    for i, (tot, s, m, sc) in enumerate(rows[:N]):
+    for i, (tot, s, m, sc) in enumerate(sector_cap(rows, N, lambda r: r[2].get("sector"))):
         met_k = [k for k in keys if k in sc]
         best = sorted(met_k, key=lambda k: -sc[k])[:2]
         miss = [G["methods"][k]["name"] for k in keys if k not in sc]
@@ -313,6 +320,24 @@ def chart_group(res, mk, ok):
         picks.append({"rank": i + 1, "ticker": s["ticker"], "outlook": outlook(s["ticker"]), "code": s["code"], "name": s["name"], "sector": m["sector"], "currency": m["currency"],
                       "score": round(tot), "price": m["price"], "reasons": R, "chart": {"scores": [[k, sc.get(k)] for k in keys], "price": monthly(*mser(s["ticker"]), 1)}})
     C["picks"][mk] = picks
+
+
+def sector_cap(rows, n, sector_of, maxn=None):
+    """점수순 rows 에서 같은 업종은 maxn 개까지만 골라 n 개를 채운다. 업종 미상은 서로 다른 업종으로 본다."""
+    maxn = maxn or CFG.get("composite", {}).get("max_per_sector")
+    if not maxn:
+        return rows[:n]
+    out, cnt = [], {}
+    for r in rows:
+        sec = sector_of(r)
+        if sec:
+            if cnt.get(sec, 0) >= maxn:
+                continue
+            cnt[sec] = cnt.get(sec, 0) + 1
+        out.append(r)
+        if len(out) >= n:
+            break
+    return out
 
 
 def composite(res, mk, ok, allsc, mkname):
@@ -333,7 +358,7 @@ def composite(res, mk, ok, allsc, mkname):
                                      "labels": {k: CFG["methods"][k]["name"] for k in keys}, "picks": {}, "eligible": {}})
     C["eligible"][mk] = len(rows)
     picks = []
-    for i, (tot, s, m, sc) in enumerate(rows[: CFG["picks_per_market"]]):
+    for i, (tot, s, m, sc) in enumerate(sector_cap(rows, CFG["picks_per_market"], lambda r: r[2].get("sector"))):
         met = [k for k in keys if k in sc]
         best = sorted(met, key=lambda k: -sc[k])[:2]
         miss = [CFG["methods"][k]["name"] for k in keys if k not in sc]
@@ -446,8 +471,7 @@ def sector_pages(res):
                 out["composite"] = C
                 C["eligible"][mk] = len(rows)
                 picks = []
-                for i, (tot, t) in enumerate(rows[:N]):
-                    if tot <= 0: break
+                for i, (tot, t) in enumerate(sector_cap([r for r in rows if r[0] > 0], N, lambda r: ev[r[1]][1].get("sector"))):
                     s, m, _ = ev[t]
                     sc = csc.get(t, {})
                     met_k = [k for k in ckeys if k in sc]
