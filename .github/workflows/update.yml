@@ -3,7 +3,12 @@ name: 매주 종목 갱신
 on:
   schedule:
     - cron: "0 1 * * 1"   # 매주 월요일 01:00 UTC = 한국 시간 오전 10:00 (GitHub 사정으로 몇 분~수십 분 늦을 수 있음)
-  workflow_dispatch: {}    # Actions 화면에서 'Run workflow'로 바로 실행 가능
+  workflow_dispatch:       # Actions 화면에서 'Run workflow'로 바로 실행 가능
+    inputs:
+      deploy_only:
+        description: "자료 수집 없이 페이지만 다시 배포"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -26,14 +31,18 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - name: 자료 수집 (주가 전체 + 재무는 28일 지난 것만)
+        if: ${{ !inputs.deploy_only }}
         run: python -u collect.py
       - name: 점수 계산
+        if: ${{ !inputs.deploy_only }}
         run: python -u score.py
       - name: 주간 요약(주차·환율·기법별 5종목 기록)
+        if: ${{ !inputs.deploy_only }}
         run: python -u weekly.py
       - name: 웹페이지 만들기
         run: python build_site.py
       - name: 결과 저장(커밋)
+        if: ${{ !inputs.deploy_only }}
         run: |
           git config user.name "screener-bot"
           git config user.email "screener-bot@users.noreply.github.com"

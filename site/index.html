@@ -109,9 +109,13 @@ footer{margin-top:40px;border-top:1px solid var(--line);padding-block:20px 40px;
 .wkband a{font-size:14px;font-weight:600;color:var(--accent);text-decoration:none;border:1px solid var(--accent);border-radius:999px;padding:2px 12px}
 .wkband a:hover{background:var(--accent-soft)}
 @media (max-width:820px){.explain{grid-template-columns:1fr}.w div{grid-template-columns:110px 1fr 36px}.stamp{text-align:left}}
+.xnav{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding-top:14px}
+.xbtn{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600;text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:6px 14px;color:var(--ink);background:var(--panel)}
+.xbtn:hover{border-color:var(--accent,currentColor)}
 </style>
 
 <main class="wrap">
+<nav class="xnav"><a class="xbtn" href="https://ssong970719.github.io/ai-stock-analyst/">AI 분석 리포트로 →</a></nav>
   <header class="top">
     <div>
       <div class="wkband" id="wk" hidden></div>
