@@ -1,0 +1,149 @@
+<title>2027 분야별 전망</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="2027년 경제·산업 전망 보고서의 25개 분야 전망과, 분야마다 기법별로 조건에 가장 잘 맞는 종목을 매주 갱신해 보여 줍니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@600;800&family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: 보고서 요약 → 고정 바(시장·묶음·전망 거르기) → 분야 카드(전망·근거·위험 + 기법별 상위 3종목). */
+:root{
+  --bg:#F4F5F8; --panel:#FFFFFF; --ink:#141A2C; --ink-2:#475069; --ink-3:#7A8199; --line:#DADFE8; --line-2:#ECEFF4;
+  --accent:#3D4BB8; --accent-soft:#E6E8F7;
+  --good:#1D7A46; --good-bg:#E2F2E8; --bad:#B42335; --bad-bg:#FBE5E8; --flat:#7A5A12; --flat-bg:#FBF0DA; --warn-bg:#FBF0DA;
+  --f-display:"Hahmlet","Noto Serif KR",Georgia,serif;
+  --f-body:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F121B; --panel:#171B27; --ink:#E8EBF3; --ink-2:#B1B7CB; --ink-3:#838AA3; --line:#2A3042; --line-2:#212637;
+  --accent:#8F9AF0; --accent-soft:#252B4A;
+  --good:#5BC98A; --good-bg:#173225; --bad:#F07A88; --bad-bg:#3A1C22; --flat:#E2C27A; --flat-bg:#352915; --warn-bg:#352915; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F121B; --panel:#171B27; --ink:#E8EBF3; --ink-2:#B1B7CB; --ink-3:#838AA3; --line:#2A3042; --line-2:#212637;
+  --accent:#8F9AF0; --accent-soft:#252B4A;
+  --good:#5BC98A; --good-bg:#173225; --bad:#F07A88; --bad-bg:#3A1C22; --flat:#E2C27A; --flat-bg:#352915; --warn-bg:#352915; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15.5px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--panel)}
+.wrap{max-width:1180px;margin:0 auto}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.25}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+button{font:inherit;cursor:pointer}
+a{color:var(--accent)}
+.top{padding-block:32px 12px;display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap}
+.top h1{font-size:clamp(26px,4vw,40px);font-weight:800}
+.top .src{color:var(--ink-3);font-size:13.5px;margin-top:4px}
+.links{display:flex;gap:8px;flex-wrap:wrap}
+.back{font-size:14px;font-weight:600;text-decoration:none;border:1px solid var(--accent);border-radius:999px;padding:4px 14px;white-space:nowrap}
+.back:hover{background:var(--accent-soft)}
+.macro{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 18px;font-size:14.5px;color:var(--ink-2)}
+.macro h2{font-size:16px;color:var(--ink);margin-bottom:4px}
+.macro ul{margin:0;padding-left:18px}
+.sum{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:14px}
+.sum span{border-radius:999px;padding:2px 12px}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:10px;margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--panel)}
+.seg button{border:0;background:transparent;color:var(--ink-2);padding:7px 14px;font-size:14px;border-left:1px solid var(--line);white-space:nowrap}
+.seg button:first-child{border-left:0}
+.seg button[aria-selected="true"]{background:var(--accent);color:var(--panel);font-weight:600}
+.jump{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;min-width:0;flex:1 1 300px}
+.jump a{flex:0 0 auto;border:1px solid var(--line);background:var(--panel);color:var(--ink-2);border-radius:999px;padding:5px 12px;font-size:13.5px;text-decoration:none;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px;margin-top:16px}
+a.card{display:block;color:inherit;text-decoration:none;transition:border-color .15s,transform .15s}
+a.card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.top3{margin-top:10px;font-size:14px;border-top:1px solid var(--line-2);padding-top:8px}
+.top3 b{color:var(--ink-2);font-weight:600;margin-right:6px}
+.more{display:block;margin-top:8px;color:var(--accent);font-size:13.5px;font-weight:600}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;min-width:0;scroll-margin-top:70px}
+.card header{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.card h3{font-size:20px}
+.dir{font-size:13px;font-weight:700;border-radius:6px;padding:1px 8px}
+.dir.up{background:var(--good-bg);color:var(--good)}.dir.flat{background:var(--flat-bg);color:var(--flat)}.dir.down{background:var(--bad-bg);color:var(--bad)}
+.pg{color:var(--ink-3);font-size:12.5px;margin-left:auto}
+.ttl{font-weight:600;margin:6px 0 2px}
+.one{color:var(--ink-2);font-size:14.5px;margin:0}
+details{margin-top:6px;font-size:14px;color:var(--ink-2)}
+details summary{cursor:pointer;color:var(--accent);font-size:13.5px}
+details h4{margin:8px 0 2px;font-size:13.5px;color:var(--ink)}
+details ul{margin:0;padding-left:18px}
+.cnt{font-size:12.5px;color:var(--ink-3);margin-top:10px}
+table{width:100%;border-collapse:collapse;margin-top:6px;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--ink-2);padding:6px 8px 6px 0;white-space:nowrap;vertical-align:top;width:7.5em;border-top:1px solid var(--line-2)}
+td{padding:5px 0;border-top:1px solid var(--line-2);vertical-align:top}
+tr.all th,tr.all td{background:var(--accent-soft)}
+tr.all th{padding-left:8px;border-radius:8px 0 0 8px}
+.st{display:inline-block;margin:0 10px 2px 0;white-space:nowrap}
+.st b{font-weight:600}
+.st .p{font-family:var(--f-mono);font-size:12.5px;color:var(--ink-3);margin-left:4px}
+.st .s{font-family:var(--f-mono);font-size:11.5px;color:var(--accent);margin-left:3px}
+.none{color:var(--ink-3);font-size:13px}
+.notice{margin-top:18px;font-size:13px;color:var(--ink-2);background:var(--warn-bg);border-radius:10px;padding:10px 14px}
+footer{margin-top:30px;border-top:1px solid var(--line);padding-block:18px 36px;font-size:12.5px;color:var(--ink-3)}
+@media (max-width:640px){th{width:6em}.st{white-space:normal}}
+</style>
+
+<main class="wrap">
+  <header class="top">
+    <div>
+      <h1>2027 분야별 전망 × 기법별 종목</h1>
+      <div class="src" id="src"></div>
+    </div>
+    <div class="links"><a class="back" href="./">기법별 상세</a><a class="back" href="weekly.html">주간 추천 요약</a></div>
+  </header>
+
+  <section class="macro" id="macro"></section>
+
+  <div class="bar">
+    <div class="seg" role="tablist" aria-label="시장" id="mk">
+      <button role="tab" data-v="KR" aria-selected="true">한국</button>
+      <button role="tab" data-v="US" aria-selected="false">미국</button>
+    </div>
+    <div class="seg" role="tablist" aria-label="전망" id="dr">
+      <button role="tab" data-v="all" aria-selected="true">전체</button>
+      <button role="tab" data-v="up" aria-selected="false">▲ 긍정</button>
+      <button role="tab" data-v="flat" aria-selected="false">■ 중립</button>
+      <button role="tab" data-v="down" aria-selected="false">▼ 부정</button>
+    </div>
+    <nav class="jump" id="jump" aria-label="분야로 이동"></nav>
+  </div>
+
+  <div class="grid" id="grid"><div class="none">자료를 불러오는 중입니다.</div></div>
+
+  <p class="notice">분야를 누르면 그 분야의 전망과 기법별 종목만 따로 볼 수 있습니다. 전망은 보고서의 판단을 옮긴 것이고, 종목은 그 분야(업종) 안에서 각 기법의 조건에 이번 주 가장 잘 맞은 종목입니다. 앞으로 오른다는 예측이나 매수 추천이 아닙니다. 분야와 업종의 연결(한국은 네이버 업종, 미국은 나스닥 업종 분류)은 사이트에서 정한 것이라 실제 사업과 다를 수 있습니다.</p>
+  <footer id="foot"></footer>
+</main>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DIRN={up:'▲ 긍정',flat:'■ 중립',down:'▼ 부정'};
+let D=null, S={mk:'KR',gp:'corp',dr:'all'};
+try{const v=JSON.parse(localStorage.getItem('sec-state')||'null'); if(v) S={...S,...v}}catch(e){}
+function save(){try{localStorage.setItem('sec-state',JSON.stringify(S))}catch(e){}}
+function price(p){if(p.price==null)return'';return p.cur==='KRW'?Math.round(p.price).toLocaleString('ko-KR')+'원':'$'+Number(p.price).toLocaleString('en-US',{maximumFractionDigits:2})}
+function segs(){for(const id of ['mk','dr'])document.querySelectorAll('#'+id+' button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===S[id]))}
+function render(){
+  segs();
+  const list=D.sectors.filter(s=>S.dr==='all'||s.dir===S.dr);
+  $('#jump').innerHTML=list.map(s=>`<a href="index.html?sector=${s.id}">${esc(s.name)}</a>`).join('');
+  $('#grid').innerHTML=list.map(s=>{
+    const n=s.count[S.mk]||0, ps=((s.picks.corp_all||{})[S.mk]||[]).slice(0,3);
+    return `<a class="card" href="index.html?sector=${s.id}">
+      <header><h3>${esc(s.name)}</h3><span class="dir ${s.dir}">${DIRN[s.dir]}</span><span class="pg">보고서 ${esc(s.pages)}</span></header>
+      <p class="ttl">${esc(s.title)}</p><p class="one">${esc(s.oneline)}</p>
+      <div class="top3"><b>${S.mk==='KR'?'한국':'미국'} 종합 상위</b>${ps.length?ps.map(p=>esc(p.name)).join(' · '):'<span class="none">해당 종목 없음</span>'}<div class="cnt" style="margin-top:2px">안정 회사 ${n}개</div></div>
+      <span class="more">이 분야 자세히 보기 →</span></a>`}).join('')||'<p class="none">해당 전망의 분야가 없습니다.</p>';
+}
+function wire(){for(const id of ['mk','dr'])$('#'+id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[id]=b.dataset.v;save();render()})}
+fetch('data/sectors.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{
+  D=j;
+  $('#src').textContent=`${j.report.publisher} 「${j.report.title}」(${j.report.basis}) · 종목 갱신 ${String(j.updated||'').slice(0,10)}`;
+  const c={up:0,flat:0,down:0}; j.sectors.forEach(s=>c[s.dir]++);
+  $('#macro').innerHTML=`<h2>거시경제 한눈에</h2><ul>${j.macro.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
+    <div class="sum"><span class="dir up">▲ 긍정 ${c.up}</span><span class="dir flat">■ 중립 ${c.flat}</span><span class="dir down">▼ 부정 ${c.down}</span></div>`;
+  $('#foot').textContent='종목 점수는 각 기법 조건을 그 시장의 안정 회사 전체와 비교한 0~100점입니다. 종합은 다섯 기법 점수의 평균(조건 미충족은 0점)입니다. 매주 월요일 오전 10시에 자동 갱신됩니다.';
+  wire(); render();
+}).catch(()=>{$('#grid').innerHTML='<p class="none">자료를 불러오지 못했습니다.</p>'});
+</script>

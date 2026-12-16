@@ -69,9 +69,21 @@ def us_common(name, country, industry=None, symbol=None):
 
 
 def us_universe(n):
-    r = requests.get("https://api.nasdaq.com/api/screener/stocks?tableonly=true&download=true", headers=UA, timeout=60).json()
+    rows = None
+    for wait in (0, 20, 60, 120, 300):   # 나스닥 서버가 가끔 빈 응답(data=null)을 준다 → 잠시 뒤 다시
+        time.sleep(wait)
+        try:
+            r = requests.get("https://api.nasdaq.com/api/screener/stocks?tableonly=true&download=true", headers=UA, timeout=60).json()
+            rows = ((r or {}).get("data") or {}).get("rows")
+        except Exception as e:  # noqa: BLE001
+            print("  ! 나스닥 종목 목록 실패:", e)
+        if rows:
+            break
+        print(f"  ! 나스닥 종목 목록이 비어 있음 - 다시 시도")
+    if not rows:
+        raise RuntimeError("나스닥 종목 목록을 받지 못했습니다(5번 시도).")
     out = []
-    for x in r["data"]["rows"]:
+    for x in rows:
         sym, nm = x["symbol"].strip(), x["name"]
         if not sym or "^" in sym or len(sym) > 5 or not us_common(nm, x.get("country"), x.get("industry"), sym):
             continue

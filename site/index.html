@@ -112,6 +112,13 @@ footer{margin-top:40px;border-top:1px solid var(--line);padding-block:20px 40px;
 .xnav{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding-top:14px}
 .xbtn{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600;text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:6px 14px;color:var(--ink);background:var(--panel)}
 .xbtn:hover{border-color:var(--accent,currentColor)}
+.secband{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:8px;font-size:14px}
+.secband a{font-weight:600;text-decoration:none}
+.secdir{font-size:13px;font-weight:700;border-radius:6px;padding:1px 8px}
+.secdir.up{background:var(--good-bg,#E2F2E8);color:var(--good)}.secdir.flat{background:#FBF0DA;color:#7A5A12}.secdir.down{background:var(--bad-bg,#FBE5E8);color:var(--bad)}
+.secinfo{margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:14px;font-size:14px;color:var(--ink-2)}
+.secinfo h4{margin:0 0 2px;font-size:13.5px;color:var(--ink)}.secinfo ul{margin:0;padding-left:18px}
+@media (max-width:720px){.secinfo{grid-template-columns:1fr}}
 </style>
 
 <main class="wrap">
@@ -119,8 +126,9 @@ footer{margin-top:40px;border-top:1px solid var(--line);padding-block:20px 40px;
   <header class="top">
     <div>
       <div class="wkband" id="wk" hidden></div>
-      <h1>근거로 고르는 종목</h1>
-      <p>한국(코스피·코스닥)과 미국 상장사 시가총액 상위 종목 중 안정 회사를 다섯 가지 투자 기법의 잣대에 대고, 기법마다 조건에 가장 잘 맞는 종목 다섯 개를 골랐습니다. 다섯 기법을 모두 고려한 종합 순위도 함께 보여 주며, 각 종목의 차트에서 왜 그 기법에 맞는지 설명합니다.</p>
+      <div class="secband" id="secband" hidden></div>
+      <h1 id="h1">근거로 고르는 종목</h1>
+      <p id="lead">한국(코스피·코스닥)과 미국 상장사 시가총액 상위 종목 중 안정 회사를 다섯 가지 투자 기법의 잣대에 대고, 기법마다 조건에 가장 잘 맞는 종목 다섯 개를 골랐습니다. 다섯 기법을 모두 고려한 종합 순위도 함께 보여 주며, 각 종목의 차트에서 왜 그 기법에 맞는지 설명합니다.</p>
     </div>
     <div class="stamp">자료 기준 <b id="upd">-</b><br>매주 월요일 오전 10시 갱신</div>
   </header>
@@ -405,7 +413,7 @@ function render(){
   mount($('#demo'),st.m,demoData(st.m),'USD',st.m==='quality'?0.12:null);
   const picks=(M.picks||{})[st.mk]||[];
   $('#meta').innerHTML=`<span>${esc(mk.index)} 후보 <b>${mk.universe}</b>개</span><span>안정 조건 통과 <b>${mk.stable}</b>개</span><span>이 기법 조건 충족 <b>${(M.eligible||{})[st.mk]??'-'}</b>개</span><span>상위 <b>${picks.length}</b>개 표시</span>`;
-  if(!picks.length){$('#cards').innerHTML='<div class="empty">이번 주에는 이 기법의 조건을 모두 만족한 종목이 없습니다.</div>';return}
+  if(!picks.length){$('#cards').innerHTML=`<div class="empty">${D.sector?"이 분야에는 ":"이번 주에는 "}이 기법의 조건을 만족한 종목이 없습니다.</div>`;return}
   $('#cards').innerHTML=picks.map((p,i)=>`<article class="card"><div class="hd"><div class="rank">${p.rank}</div><div><h3>${esc(p.name)}</h3><div class="sub">${esc(p.code)} · ${esc(p.sector||'')} · 현재가 <span class="mono">${num(p.price,p.currency)}${p.currency==='KRW'?'원':' $'}</span></div></div>
     <div class="score">${p.near?`<div class="v" style="font-size:14px;color:var(--ink-3)">근접</div><div class="k">조건 미충족</div>`:`<div class="v">${p.score}</div><div class="k">적합도 /100</div>`}</div></div>
     <ul class="why">${p.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>${tgHTML(p)}${olHTML(p.outlook)}<div id="c${i}"></div><div class="read">${ex.read}</div></article>`).join('');
@@ -418,10 +426,19 @@ function render(){
 }
 // 주간 요약(주차·환율·기법별 5종목)
 const wfx=f=>f&&f.usdkrw?`1달러 = ${Number(f.usdkrw).toLocaleString('ko-KR',{maximumFractionDigits:1})}원`:'';
-function wkBand(j){if(!j.week)return;$('#wk').innerHTML=`<b>${esc(j.week.label)}</b>${j.fx&&j.fx.usdkrw?`<span class="fx">${esc(wfx(j.fx))}</span>`:''}<a href="weekly.html">주간 추천 요약 →</a>`;$('#wk').hidden=false}
+function wkBand(j){if(!j.week)return;$('#wk').innerHTML=`<b>${esc(j.week.label)}</b>${j.fx&&j.fx.usdkrw?`<span class="fx">${esc(wfx(j.fx))}</span>`:''}<a href="weekly.html">주간 추천 요약 →</a> <a href="sectors.html">2027 분야별 전망 →</a>`;$('#wk').hidden=false}
 document.querySelectorAll('#mk button').forEach(b=>b.onclick=()=>{st.mk=b.dataset.v;render()});
 document.querySelectorAll('#gp button').forEach(b=>b.onclick=()=>{if(st.g!==b.dataset.v){st.g=b.dataset.v;st.m='composite'}render()});
-fetch('data/latest.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(j=>{D=j;
+const SECID=new URLSearchParams(location.search).get('sector');
+const SRC=SECID!=null&&/^\d+$/.test(SECID)?`data/sector/${SECID}.json`:'data/latest.json';
+function secHead(j){const s=j.sector;if(!s)return;const DN={up:'▲ 긍정',flat:'■ 중립',down:'▼ 부정'};
+  document.title=`${s.name} · 분야별 종목`;
+  $('#secband').innerHTML=`<a href="sectors.html">← 2027 분야별 전망 전체</a><span class="secdir ${s.dir}">${DN[s.dir]}</span><span style="color:var(--ink-3)">삼정KPMG 「2027년 국내 경제·산업 전망」 ${esc(s.pages)}</span><a href="./">전체 시장 보기 →</a>`;$('#secband').hidden=false;
+  $('#h1').textContent=`${s.name} 분야 종목`;
+  $('#lead').innerHTML=`<b>${esc(s.title)}</b> — ${esc(s.oneline)}<br><span style="font-size:14px">이 분야 업종(한국: ${esc((s.kr||[]).join(', ')||'없음')} / 미국: ${esc((s.us||[]).join(', ')||'없음')})에 속한 안정 회사만 모아, 시장 전체 기준 점수로 기법마다 상위 종목을 보여 줍니다.</span>
+    <div class="secinfo"><div><h4>핵심 근거</h4><ul>${(s.reasons||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div><div><h4>위험 요인</h4><ul>${(s.risks||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div></div>`;
+}
+fetch(SRC,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(j=>{D=j;secHead(j);
   LABELS=Object.fromEntries(Object.entries(j.methods).concat(Object.entries((j.chart||{}).methods||{})).map(([k,v])=>[k,v.name]));
   const u=new Date(j.updated);$('#upd').textContent=isNaN(u)?j.updated:`${u.getFullYear()}.${String(u.getMonth()+1).padStart(2,'0')}.${String(u.getDate()).padStart(2,'0')} ${String(u.getHours()).padStart(2,'0')}:${String(u.getMinutes()).padStart(2,'0')}`;wkBand(j);render()})
  .catch(e=>{$('#cards').innerHTML=`<div class="empty">자료 파일(data/latest.json)을 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요. (${esc(e.message)})</div>`});

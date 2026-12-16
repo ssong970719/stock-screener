@@ -39,6 +39,12 @@ jobs:
       - name: 주간 요약(주차·환율·기법별 5종목 기록)
         if: ${{ !inputs.deploy_only }}
         run: python -u weekly.py
+      - name: 한국 업종 분류(네이버)
+        if: ${{ !inputs.deploy_only }}
+        run: python -u kr_industry.py || echo "업종 갱신 실패 - 지난 표 사용"
+      - name: 2027 분야별 전망 × 기법별 종목
+        if: ${{ !inputs.deploy_only }}
+        run: python -u sectors.py
       - name: 웹페이지 만들기
         run: python build_site.py
       - name: 결과 저장(커밋)
@@ -46,7 +52,7 @@ jobs:
         run: |
           git config user.name "screener-bot"
           git config user.email "screener-bot@users.noreply.github.com"
-          git add site/data/latest.json site/data/history.json data/fund_cache.json data/target_cache.json
+          git add site/data/latest.json site/data/history.json site/data/sectors.json data/kr_industry.json data/fund_cache.json data/target_cache.json
           git diff --cached --quiet || git commit -m "주간 갱신 $(TZ=Asia/Seoul date +%Y-%m-%d)"
           git push
       - uses: actions/configure-pages@v5

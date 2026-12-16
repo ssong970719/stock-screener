@@ -14,7 +14,8 @@ for page in sorted(SRC.glob("*.html")):
             + body[:head_end] + "\n<style>html,body{margin:0}[hidden]{display:none!important}</style>\n</head>\n<body>\n"
             + body[head_end:] + "\n</body>\n</html>\n")
     (OUT / page.name).write_text(html, encoding="utf-8")
-for f in ("latest.json", "history.json"):
+for f in ("latest.json", "history.json", "sectors.json"):
     if (SRC / "data" / f).exists(): shutil.copy2(SRC / "data" / f, OUT / "data" / f)
+if (SRC / "data" / "sector").exists(): shutil.copytree(SRC / "data" / "sector", OUT / "data" / "sector")
 (OUT / ".nojekyll").write_text("")
 print("public/ 만듦:", ", ".join(p.name for p in sorted(OUT.glob("*.html"))))

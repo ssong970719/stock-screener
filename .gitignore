@@ -3,3 +3,5 @@ __pycache__/
 data/raw.json.gz
 data/*.log
 public/
+data/scores_all.json
+site/data/sector/

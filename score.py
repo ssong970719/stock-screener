@@ -247,6 +247,14 @@ def reasons(key, m, med, mk):
     return R
 
 
+CHART_SC = {}  # mk -> ticker -> {차트기법: 점수} (분야별 페이지용)
+CHART_WHY = {}  # mk -> ticker -> {차트기법: 근거 문장}
+MEDS = {}      # mk -> 중앙값
+EVS = {}       # mk -> ticker -> (s, m, 차트 평가)
+OKS = {}       # mk -> 안정 종목 [(s, m)]
+ALL_SC = {}    # mk -> ticker -> {기업기법: 점수}
+
+
 def chart_group(res, mk, ok):
     """차트 기법 묶음: 기법별 상위 N(충족 종목, 부족하면 근접 종목으로 채움) + 차트 종합."""
     import chart_methods as CM
@@ -260,7 +268,10 @@ def chart_group(res, mk, ok):
         S = CM.Series(PRICES.get(s["ticker"], {}))
         if not S.ok: continue
         ev[s["ticker"]] = (s, m, {k: CM.evaluate(k, S, G["methods"][k], W) for k in keys})
+        CHART_WHY.setdefault(mk, {})[s["ticker"]] = {k: r["reasons"] for k, r in ev[s["ticker"]][2].items() if r["met"]}
+    EVS[mk] = ev
     allsc = {}
+    CHART_SC[mk] = allsc
     for k in keys:
         mc = G["methods"][k]
         met = [(s, m, e[k]) for s, m, e in ev.values() if e[k]["met"]]
@@ -336,6 +347,122 @@ def composite(res, mk, ok, allsc, mkname):
     C["picks"][mk] = picks
 
 
+def export_scores(mk, ok):
+    """분야별 페이지(sectors.py)용: 안정 종목 전체의 기법별 점수를 data/scores_all.json 에 모은다."""
+    p = ROOT / "data" / "scores_all.json"
+    allx = json.loads(p.read_text(encoding="utf-8")) if mk != "KR" and p.exists() else {"updated": RAW["collected_at"], "stocks": []}
+    if mk == "KR": allx = {"updated": RAW["collected_at"], "stocks": []}
+    cs, gs, gw = ALL_SC.get(mk, {}), CHART_SC.get(mk, {}), CHART_WHY.get(mk, {})
+    med = MEDS.get(mk, {})
+    MKN = {"KR": "한국", "US": "미국"}[mk]
+    keepm = ("per", "pbr", "roe_3y", "net_margin", "return_12_1", "volatility_1y", "max_drawdown_1y", "yield", "payout", "no_cut_years", "dps_growth_5y", "debt_to_equity")
+    for s, m in ok:
+        csc = cs.get(s["ticker"], {})
+        why = {}
+        for k in csc:
+            try:
+                why[k] = reasons(k, m, med, MKN)
+            except Exception:
+                pass
+        why.update(gw.get(s["ticker"], {}))
+        allx["stocks"].append({"t": s["ticker"], "c": s["code"], "n": s["name"], "mk": mk, "sector": m["sector"], "industry": s.get("industry"),
+                               "cur": m["currency"], "price": m["price"], "mcap": m.get("mcap"),
+                               "corp": csc, "chart": gs.get(s["ticker"], {}), "why": why,
+                               "m": {k: (round(v, 4) if isinstance(v, float) else v) for k, v in m.items() if k in keepm and v is not None}})
+    allx.setdefault("medians", {})[mk] = {k: (round(v, 4) if isinstance(v, float) else v) for k, v in med.items()}
+    p.write_text(json.dumps(allx, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+
+def sector_pages(res):
+    """2027 분야별 페이지: 분야 업종에 속한 종목만으로 기본 화면과 같은 구조의 자료를 만든다 → site/data/sector/<번호>.json
+    점수는 시장 전체 기준 점수를 그대로 쓰고, 분야 종목 중 상위 N개를 고른다."""
+    cfgp = ROOT / "sectors_config.json"
+    kip = ROOT / "data" / "kr_industry.json"
+    if not cfgp.exists() or not kip.exists():
+        print("분야별 페이지 건너뜀(설정 없음)")
+        return
+    SCFG = json.loads(cfgp.read_text(encoding="utf-8"))
+    KRI = json.loads(kip.read_text(encoding="utf-8"))["codes"]
+    N = CFG["picks_per_market"]
+    MK = {"KR": "한국", "US": "미국"}
+    G = CFG.get("chart_group", {})
+    ckeys = [k for k, v in G.get("methods", {}).items() if v.get("enabled", True)] if G.get("enabled", True) else []
+    outdir = ROOT / "site" / "data" / "sector"
+    outdir.mkdir(parents=True, exist_ok=True)
+    for f in outdir.glob("*.json"):
+        f.unlink()
+
+    def member(sec, s):
+        if s["market"] == "KR":
+            return KRI.get(s["code"]) in sec.get("kr", [])
+        ind = (s.get("industry") or "").lower()
+        return any(x.lower() == ind for x in sec.get("us", []))
+
+    for idx, sec in enumerate(SCFG["sectors"]):
+        sr = {"updated": res["updated"], "markets": {}, "methods": {}, "stable_rule": res["stable_rule"],
+              "sector": {k: sec.get(k) for k in ("name", "dir", "tone", "pages", "title", "oneline", "reasons", "risks")} | {"id": idx, "kr": sec.get("kr", []), "us": sec.get("us", [])}}
+        for mk in ("KR", "US"):
+            ok = [(s, m) for s, m in OKS.get(mk, []) if member(sec, s)]
+            med = MEDS.get(mk, {})
+            allsc = ALL_SC.get(mk, {})
+            base = dict(res["markets"][mk])
+            base.update(index=f"{sec['name']} 업종", universe=len(ok), stable=len(ok), excluded={})
+            sr["markets"][mk] = base
+            # 기업 기법
+            for key, mc in CFG["methods"].items():
+                if not mc.get("enabled", True): continue
+                E = sorted(((allsc[s["ticker"]][key], s, m) for s, m in ok if key in allsc.get(s["ticker"], {})), key=lambda x: -x[0])
+                M = sr["methods"].setdefault(key, {"name": mc["name"], "summary": mc["summary"], "weights": mc["weights"], "picks": {}, "eligible": {}})
+                M["eligible"][mk] = len(E)
+                M["picks"][mk] = [{"rank": i + 1, "ticker": s["ticker"], "outlook": outlook(s["ticker"]), "code": s["code"], "name": s["name"], "sector": m["sector"],
+                                   "currency": m["currency"], "score": sc, "price": m["price"], "reasons": reasons(key, m, med, MK[mk]),
+                                   "chart": chart(key, s, m, med)} for i, (sc, s, m) in enumerate(E[:N])]
+            if ok:
+                composite(sr, mk, ok, allsc, MK[mk])
+            else:
+                composite(sr, mk, [], allsc, MK[mk])
+            # 차트 기법(시장 전체 점수 사용)
+            if ckeys:
+                csc, ev = CHART_SC.get(mk, {}), EVS.get(mk, {})
+                out = sr.setdefault("chart", {"methods": {}, "composite": None, "event_window_days": G.get("event_window_days", 10)})
+                mem = [s["ticker"] for s, _ in ok if s["ticker"] in ev]
+                for k in ckeys:
+                    mc = G["methods"][k]
+                    E = sorted(((csc[t][k], t) for t in mem if k in csc.get(t, {})), key=lambda x: -x[0])
+                    M = out["methods"].setdefault(k, {"name": mc["name"], "summary": mc["summary"], "source": mc.get("source", ""), "evidence": mc.get("evidence", ""),
+                                                      "picks": {}, "eligible": {}})
+                    M["eligible"][mk] = len(E)
+                    picks = []
+                    for i, (sc, t) in enumerate(E[:N]):
+                        s, m, e = ev[t]
+                        picks.append({"rank": i + 1, "ticker": t, "outlook": outlook(t), "code": s["code"], "name": s["name"], "sector": m["sector"], "currency": m["currency"],
+                                      "score": sc, "near": False, "price": m["price"], "reasons": e[k]["reasons"], "chart": e[k]["chart"]})
+                    M["picks"][mk] = picks
+                cc = G.get("composite", {})
+                w = {k: cc.get("weights", {}).get(k, 1) for k in ckeys}; wsum = sum(w.values()) or 1; unmet = cc.get("unmet_score", 0)
+                rows = sorted(((sum(w[k] * csc.get(t, {}).get(k, unmet) for k in ckeys) / wsum, t) for t in mem), key=lambda x: -x[0])
+                C = out["composite"] or {"name": cc.get("name", "차트 종합"), "summary": cc.get("summary", ""), "weights": w, "unmet_score": unmet,
+                                         "labels": {k: G["methods"][k]["name"] for k in ckeys}, "picks": {}, "eligible": {}}
+                out["composite"] = C
+                C["eligible"][mk] = len(rows)
+                picks = []
+                for i, (tot, t) in enumerate(rows[:N]):
+                    if tot <= 0: break
+                    s, m, _ = ev[t]
+                    sc = csc.get(t, {})
+                    met_k = [k for k in ckeys if k in sc]
+                    best = sorted(met_k, key=lambda k: -sc[k])[:2]
+                    miss = [G["methods"][k]["name"] for k in ckeys if k not in sc]
+                    R = [f"5개 차트 기법 중 {len(met_k)}개 충족"]
+                    if best: R.append("강한 기법: " + ", ".join(f"{G['methods'][k]['name']} {sc[k]}점" for k in best))
+                    if miss: R.append("미충족: " + ", ".join(miss))
+                    picks.append({"rank": i + 1, "ticker": t, "outlook": outlook(t), "code": s["code"], "name": s["name"], "sector": m["sector"], "currency": m["currency"],
+                                  "score": round(tot), "price": m["price"], "reasons": R, "chart": {"scores": [[k, sc.get(k)] for k in ckeys], "price": monthly(*mser(t), 1)}})
+                C["picks"][mk] = picks
+        (outdir / f"{idx}.json").write_text(json.dumps(sr, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print("분야별 페이지", len(SCFG["sectors"]), "개 →", outdir)
+
+
 def main():
     import collect as _C
     if not any("industry" in s for s in RAW["stocks"] if s["market"] == "US"):
@@ -357,6 +484,8 @@ def main():
         R = [(s, m) for s, m in rows if s["market"] == mk]
         ok = [(s, m) for s, m in R if m["ok"]]
         med = {k: median([m.get(k) for _, m in ok]) for k in ["per", "pbr", "roe_3y", "net_margin", "profit_stability", "return_12_1", "volatility_1y", "max_drawdown_1y"]}
+        MEDS[mk] = med
+        OKS[mk] = ok
         out_why = {}
         for _, m in R:
             if not m["ok"]: out_why[m.get("why_out", "자료 오류")] = out_why.get(m.get("why_out", "자료 오류"), 0) + 1
@@ -382,8 +511,10 @@ def main():
                 "m": {k: (round(v, 4) if isinstance(v, float) else v) for k, v in m.items() if k in ("per", "pbr", "roe_3y", "net_margin", "return_12_1", "volatility_1y", "max_drawdown_1y", "yield", "payout", "no_cut_years", "dps_growth_5y", "debt_to_equity")},
                 "chart": chart(key, s, m, med),
             } for i, (sc, (s, m)) in enumerate(ranked)]
+        ALL_SC[mk] = allsc
         composite(res, mk, ok, allsc, MK[mk])
         chart_group(res, mk, ok)
+        export_scores(mk, ok)
     # 선정 종목에 애널리스트 목표주가 붙이기
     groups = list(res["methods"].values()) + [res.get("composite") or {}] + list((res.get("chart") or {}).get("methods", {}).values()) + [(res.get("chart") or {}).get("composite") or {}]
     allp = [p for g in groups for ps in (g.get("picks") or {}).values() for p in ps]
@@ -395,6 +526,10 @@ def main():
                            "upside": round(v["mean"] / p["price"] - 1, 4)}
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(res, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    try:
+        sector_pages(res)
+    except Exception as e:
+        print("분야별 페이지 실패:", e)
     for mk, v in res["markets"].items(): print(mk, "후보", v["universe"], "안정", v["stable"], v["excluded"])
     for k, v in res["methods"].items():
         print(k, {mk: [p["name"] for p in ps] for mk, ps in v["picks"].items()})
