@@ -17,6 +17,7 @@ UNI = CFG["universe"]
 DATA = ROOT / "data"; DATA.mkdir(exist_ok=True)
 OUT = DATA / "raw.json.gz"
 CACHE = DATA / "fund_cache.json"
+US_UNI = DATA / "us_universe.json"   # 직전에 받은 미국 종목 명단(나스닥 서버 장애 때 대신 씀)
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36"}
 arg = lambda k, d=None: (sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d)
 LIMIT = int(arg("--limit", 0)) or None
@@ -83,6 +84,11 @@ def us_universe(n):
             break
         print(f"  ! 나스닥 종목 목록이 비어 있음 - 다시 시도")
     if not rows:
+        # 나스닥 서버가 막혀 있으면 직전에 받아 둔 명단으로 진행(주가·재무는 새로 받음)
+        if US_UNI.exists():
+            saved = json.loads(US_UNI.read_text(encoding="utf-8"))
+            print(f"  ! 나스닥 종목 목록을 받지 못해 직전 명단({saved.get('saved_at')}, {len(saved['stocks'])}개)으로 진행")
+            return saved["stocks"][:n]
         raise RuntimeError("나스닥 종목 목록을 받지 못했습니다(5번 시도).")
     out = []
     for x in rows:
@@ -99,6 +105,8 @@ def us_universe(n):
         key = re.split(r" Class | \(| Common| Capital Stock| Ordinary", x["name"])[0].strip().lower()
         if key in seen: continue
         seen.add(key); uniq.append(x)
+    US_UNI.write_text(json.dumps({"saved_at": NOW.isoformat(timespec="minutes"), "stocks": uniq},
+                                 ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     return uniq[:n]
 
 
