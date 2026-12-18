@@ -73,7 +73,8 @@ def us_common(name, country, industry=None, symbol=None):
 
 def us_universe(n):
     rows = None
-    for wait in (0, 20, 60, 120, 300):   # 나스닥 서버가 가끔 빈 응답(data=null)을 준다 → 잠시 뒤 다시
+    waits = (0, 20, 60) if US_UNI.exists() else (0, 20, 60, 120, 300)
+    for wait in waits:   # 나스닥 서버가 가끔 빈 응답(data=null)을 준다 → 잠시 뒤 다시
         time.sleep(wait)
         try:
             r = requests.get("https://api.nasdaq.com/api/screener/stocks?tableonly=true&download=true", headers=UA, timeout=60).json()
